@@ -52,6 +52,12 @@ const EXPECTED_TOOLS = ["get_alerts", "get_forecast"];
 /** The state the error-path call uses; NWS has no such area. */
 const UNKNOWN_STATE = "ZZ";
 
+/** The pattern `get_alerts`' `state` parameter must publish in every server. */
+const EXPECTED_STATE_PATTERN = "^[A-Za-z]{2}$";
+
+/** Invalid `state` inputs every server must reject without calling NWS. */
+const INVALID_STATES = ["..", "CAL"];
+
 /**
  * The text a tool's result must carry, rebuilt from its own structured content
  * in the format all five servers share. Comparing against this, rather than
@@ -247,6 +253,18 @@ async function testServer(command: string, args: string[]) {
     }
     console.error(`✓ All ${tools.length} tools carry the expected annotations`);
 
+    const alertsTool = tools.find((tool) => tool.name === "get_alerts");
+    const stateSchema = (
+      alertsTool?.inputSchema as { properties?: { state?: { pattern?: unknown } } } | undefined
+    )?.properties?.state;
+    if (stateSchema?.pattern !== EXPECTED_STATE_PATTERN) {
+      throw new Error(
+        `get_alerts should publish state pattern ${JSON.stringify(EXPECTED_STATE_PATTERN)}, ` +
+          `got ${JSON.stringify(stateSchema?.pattern)}`,
+      );
+    }
+    console.error(`✓ get_alerts publishes state pattern ${EXPECTED_STATE_PATTERN}`);
+
     let checked = 0;
     for (const tool of tools) {
       const toolArgs = argumentsFor(tool.name);
@@ -296,6 +314,36 @@ async function testServer(command: string, args: string[]) {
     }
 
     console.error(`✓ Verified structured content for ${checked} tools`);
+
+    // Invalid state codes must be rejected before calling NWS (either as a
+    // JSON-RPC error or an isError tool result — never an NWS fetch error).
+    for (const invalidState of INVALID_STATES) {
+      let rejected = false;
+      try {
+        const invalidResult = await client.callTool({
+          name: "get_alerts",
+          arguments: { state: invalidState },
+        });
+        const text = firstText(invalidResult) ?? "";
+        if (invalidResult.isError && !text.includes("Unable to fetch alerts")) {
+          rejected = true;
+        } else {
+          throw new Error(
+            `get_alerts for ${JSON.stringify(invalidState)} was not rejected before NWS ` +
+              `(isError=${invalidResult.isError}, text=${JSON.stringify(text)})`,
+          );
+        }
+      } catch (error) {
+        if (error instanceof Error && error.message.includes("was not rejected before NWS")) {
+          throw error;
+        }
+        rejected = true;
+      }
+      if (!rejected) {
+        throw new Error(`get_alerts for ${JSON.stringify(invalidState)} was not rejected`);
+      }
+    }
+    console.error(`✓ get_alerts rejects invalid states (${INVALID_STATES.join(", ")})`);
 
     // The error message is the same whether NWS rejects the state or can't be
     // reached, so this check needs no skip. The Python SDK prefixes the message

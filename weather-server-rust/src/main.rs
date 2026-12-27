@@ -171,7 +171,7 @@ pub struct MCPForecastRequest {
 #[derive(serde::Deserialize, JsonSchema)]
 pub struct MCPAlertRequest {
     /// Two-letter US state code (e.g. CA, NY)
-    #[schemars(length(equal = 2))]
+    #[schemars(length(equal = 2), regex(pattern = r"^[A-Za-z]{2}$"))]
     state: String,
 }
 
@@ -208,6 +208,13 @@ impl Weather {
         &self,
         Parameters(MCPAlertRequest { state }): Parameters<MCPAlertRequest>,
     ) -> Result<CallToolResult, ErrorData> {
+        // rmcp publishes schema limits on the tool but does not enforce them.
+        if state.len() != 2 || !state.bytes().all(|b| b.is_ascii_alphabetic()) {
+            return Ok(CallToolResult::error(vec![ContentBlock::text(
+                "State must be a two-letter US state code (e.g. CA, NY).",
+            )]));
+        }
+
         let state = state.to_uppercase();
         let url = format!("{NWS_API_BASE}/alerts/active/area/{state}");
 
