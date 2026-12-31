@@ -36,12 +36,12 @@ Run `make check` before opening a pull request. It runs the linters and formatte
 | Language   | Checks                                                                                               |
 |------------|------------------------------------------------------------------------------------------------------|
 | Python     | `ruff check`, `ruff format --check`                                                                  |
-| TypeScript | `tsc --noEmit`                                                                                       |
+| TypeScript | `tsc --noEmit`, `prettier --check` (`.prettierrc.json` from `typescript-sdk`)                        |
 | Go         | `gofmt -l`, `go vet`, `staticcheck` (`v0.7.0`, matching `go-sdk` for Go 1.25)                        |
 | Rust       | `cargo fmt --check`, `cargo clippy --all-features -D warnings` (stable `rustfmt.toml` from `rust-sdk`) |
 | Ruby       | `ruby -wc` (failing on warnings), `bundle exec rubocop` (`rubocop-shopify`, following `ruby-sdk`)    |
 
-`make fmt` fixes formatting for Python, Go, Rust and Ruby.
+`make fmt` fixes formatting for all five languages.
 
 - A change to client behavior needs matching changes to the mock MCP server and the tool-loop test in [`tests/helpers`](./tests/helpers), so CI exercises the new behavior in all five clients. See [`tests/README.md`](./tests/README.md).
 - Tests never call a real Anthropic API. Server tests may reach the National Weather Service API, and treat it being unreachable as a skip.

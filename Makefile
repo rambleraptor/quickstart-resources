@@ -10,17 +10,17 @@ RUBY_FILES  := weather-server-ruby/weather.rb mcp-client-ruby/client.rb
 
 .PHONY: help check lint fmt build test \
 	lint-python lint-typescript lint-go lint-rust lint-ruby \
-	fmt-python fmt-go fmt-rust fmt-ruby \
+	fmt-python fmt-typescript fmt-go fmt-rust fmt-ruby \
 	build-typescript build-go build-rust
 
 help:
 	@echo "make check   lint, then build and run the smoke tests"
 	@echo "make lint    check formatting and lint every example"
-	@echo "make fmt     format Python, Go, Rust and Ruby in place"
+	@echo "make fmt     format every language in place"
 	@echo "make build   rebuild the TypeScript, Go and Rust examples"
 	@echo "make test    rebuild, then run tests/smoke-test.sh"
 	@echo "Per language: lint-{python,typescript,go,rust,ruby},"
-	@echo "  fmt-{python,go,rust,ruby}, build-{typescript,go,rust}"
+	@echo "  fmt-{python,typescript,go,rust,ruby}, build-{typescript,go,rust}"
 
 # Lint first, then test, even under `make -j`: both install packages.
 check: lint
@@ -28,7 +28,7 @@ check: lint
 
 lint: lint-python lint-typescript lint-go lint-rust lint-ruby
 
-fmt: fmt-python fmt-go fmt-rust fmt-ruby
+fmt: fmt-python fmt-typescript fmt-go fmt-rust fmt-ruby
 
 build: build-typescript build-go build-rust
 
@@ -52,9 +52,15 @@ fmt-python:
 
 lint-typescript:
 	@set -e; for d in $(TS_DIRS); do \
-		echo "== tsc $$d"; \
+		echo "== tsc, prettier $$d"; \
 		[ -d $$d/node_modules ] || npm --prefix $$d ci --silent; \
-		(cd $$d && npx tsc --noEmit); \
+		(cd $$d && npx tsc --noEmit && npx prettier --check "**/*.ts"); \
+	done
+
+fmt-typescript:
+	@set -e; for d in $(TS_DIRS); do \
+		[ -d $$d/node_modules ] || npm --prefix $$d ci --silent; \
+		(cd $$d && npx prettier --write "**/*.ts"); \
 	done
 
 build-typescript:
